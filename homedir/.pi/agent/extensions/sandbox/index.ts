@@ -278,6 +278,10 @@ const PLAYWRIGHT_GUIDANCE = `Bash commands run inside an OS sandbox. Playwright 
     chromium.launch({ proxy: { server: \`\${u.protocol}//\${u.host}\`, username: decodeURIComponent(u.username), password: decodeURIComponent(u.password) } });
 Pages on domains outside the sandbox allowlist fail with ERR_TUNNEL_CONNECTION_FAILED; that is the sandbox, not a bug. If Playwright reports a missing browser executable, the sandbox cannot download one; ask the user to run \`npx playwright install\` or pass executablePath to an installed build under ~/Library/Caches/ms-playwright.`;
 
+// DuckDB can't parse the credentials SRT embeds in the proxy URL
+// (https://github.com/duckdb/duckdb/issues/25606)
+const DUCKDB_GUIDANCE = `DuckDB fails every HTTP read in the sandbox with "Failed to parse http_proxy": it can't parse the credentials in the proxy variables. Unset http_proxy/https_proxy/HTTP_PROXY/HTTPS_PROXY if the command doesn't need the network; otherwise SET http_proxy='host:port', http_proxy_username and http_proxy_password (URL-decoded) from HTTPS_PROXY.`;
+
 function createSandboxedBashOps(): BashOperations {
   return {
     async exec(command, cwd, { onData, signal, timeout }) {
@@ -383,6 +387,11 @@ export default function (pi: ExtensionAPI) {
         PLAYWRIGHT_GUIDANCE;
     } else {
       delete event.systemPromptOptions.sections.sandbox_playwright;
+    }
+    if (sandboxEnabled && sandboxInitialized) {
+      event.systemPromptOptions.sections.sandbox_duckdb = DUCKDB_GUIDANCE;
+    } else {
+      delete event.systemPromptOptions.sections.sandbox_duckdb;
     }
   });
 

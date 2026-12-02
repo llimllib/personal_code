@@ -1,0 +1,78 @@
+diff --git a/node_modules/@anthropic-ai/sandbox-runtime/dist/sandbox/http-proxy.js b/node_modules/@anthropic-ai/sandbox-runtime/dist/sandbox/http-proxy.js
+index b901410..6319cd7 100644
+--- a/node_modules/@anthropic-ai/sandbox-runtime/dist/sandbox/http-proxy.js
++++ b/node_modules/@anthropic-ai/sandbox-runtime/dist/sandbox/http-proxy.js
+@@ -377,7 +377,21 @@ export function createHttpProxyServer(options) {
+                 socket.destroy();
+             });
+             socket.on('close', () => upstream.destroy());
+-            upstream.on('close', () => socket.destroy());
++            // [patch 004] A clean upstream EOF must not destroy the client:
++            // pipe() has already called socket.end(), and destroy() would
++            // discard whatever is still buffered for a slow reader
++            // (truncated downloads whenever the origin closes first, e.g.
++            // `Connection: close`). Let the end() flush and the client close;
++            // the backstop bounds a client that never does.
++            upstream.on('close', () => {
++                if (!upstream.readableEnded || socket.destroyed) {
++                    socket.destroy();
++                    return;
++                }
++                const backstop = setTimeout(() => socket.destroy(), 30000);
++                backstop.unref?.();
++                socket.once('close', () => clearTimeout(backstop));
++            });
+         }
+         catch (err) {
+             logForDebugging(`Error handling CONNECT: ${err}`, { level: 'error' });
+diff --git a/node_modules/@anthropic-ai/sandbox-runtime/dist/sandbox/mux-proxy.js b/node_modules/@anthropic-ai/sandbox-runtime/dist/sandbox/mux-proxy.js
+index dd6e17d..f50884d 100644
+--- a/node_modules/@anthropic-ai/sandbox-runtime/dist/sandbox/mux-proxy.js
++++ b/node_modules/@anthropic-ai/sandbox-runtime/dist/sandbox/mux-proxy.js
+@@ -69,7 +69,21 @@ export function createMuxProxyServer(opts) {
+         });
+         client.on('error', () => upstream.destroy());
+         client.once('close', () => upstream.destroy());
+-        upstream.once('close', () => client.destroy());
++        // [patch 004] When the backend finishes cleanly, pipe() has already
++        // called client.end(); destroying the client here discards whatever
++        // is still buffered for a slow reader. This hop is where tunnels got
++        // truncated: the backend socket is not half-open, so it answers the
++        // HTTP proxy's FIN at once and closes long before the client drains.
++        // Let the end() flush; the backstop bounds a client that never closes.
++        upstream.once('close', () => {
++            if (!upstream.readableEnded || client.destroyed) {
++                client.destroy();
++                return;
++            }
++            const backstop = setTimeout(() => client.destroy(), 30000);
++            backstop.unref?.();
++            client.once('close', () => clearTimeout(backstop));
++        });
+         client.pipe(upstream);
+         upstream.pipe(client);
+     }
+diff --git a/node_modules/@anthropic-ai/sandbox-runtime/dist/sandbox/socks-proxy.js b/node_modules/@anthropic-ai/sandbox-runtime/dist/sandbox/socks-proxy.js
+index d462d33..6d05bd4 100644
+--- a/node_modules/@anthropic-ai/sandbox-runtime/dist/sandbox/socks-proxy.js
++++ b/node_modules/@anthropic-ai/sandbox-runtime/dist/sandbox/socks-proxy.js
+@@ -84,7 +84,18 @@ export function createSocksProxyServer(options) {
+             sendStatus('REQUEST_GRANTED');
+             upstream.pipe(conn.socket);
+             conn.socket.pipe(upstream);
+-            upstream.on('close', () => conn.socket.destroy());
++            // [patch 004] Same as the HTTP CONNECT tunnel: on a clean upstream
++            // EOF, pipe() has already ended the client socket; destroying it
++            // here would discard bytes still buffered for a slow reader.
++            upstream.on('close', () => {
++                if (!upstream.readableEnded || conn.socket.destroyed) {
++                    conn.socket.destroy();
++                    return;
++                }
++                const backstop = setTimeout(() => conn.socket.destroy(), 30000);
++                backstop.unref?.();
++                conn.socket.once('close', () => clearTimeout(backstop));
++            });
+         })
+             .catch(err => {
+             logForDebugging(`SOCKS connect to ${host}:${port} failed: ${err.message}`, { level: 'error' });
