@@ -7,8 +7,6 @@ colors = {s: eval(s) for s in "roygbv"}
 def d(s: str, c: str) -> int:
     """distance from s to c"""
     state, dest = colors[s], colors[c]
-    if dest == state:
-        return 6
     return dest - state if dest > state else 6 - state + dest
 
 
