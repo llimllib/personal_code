@@ -1,7 +1,7 @@
 from itertools import pairwise
 
 [r, o, y, g, b, v] = [0, 1, 2, 3, 4, 5]
-colors = {s: eval(s) for s in list("roygbv")}
+colors = {s: eval(s) for s in "roygbv"}
 
 
 def d(s: str, c: str) -> int:
