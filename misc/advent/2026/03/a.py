@@ -1,9 +1,9 @@
-def parse(map: str) -> tuple[list[str], int, int]:
+def parse(map: str) -> tuple[str, int, int]:
     w, h = map.index("\n"), len([_ for _ in map.split("\n") if _])
     return (map.strip().replace("\n", ""), w, h)
 
 
-def sqs(map: list[str], w: int, h: int) -> int:
+def sqs(map: str, w: int, h: int) -> int:
     n = 0
     for x in range(w):
         for y in range(h):
@@ -24,146 +24,116 @@ def sqs(map: list[str], w: int, h: int) -> int:
 print(sqs(*parse(open("input.txt").read())))
 
 
-def rsqs(map: list[str], w: int, h: int) -> int:
+def rsqs(map: str, w: int, h: int) -> int:
     n = 0
     for x in range(w):
         for y in range(h):
             if map[h * y + x] != "#":
                 continue
-            # conduct a down-right search from this location for squares
-            for δx in range(x, w):
-                for δy in range(y, h):
+            for δx in range(1, (w - x) + 1):
+                for δy in range((h - y) + 1):
                     if (
-                        map[h * (y + δy) + (x + δx)] == "#"
-                        and map[h * (y - δx) + (x - δy)] == "#"
-                        and map[h * (y + δx) + (x - δx)] == "#"
+                        δx + δy > 0
+                        and 0 <= (y + δx) < h
+                        and 0 <= (x - δy) < w
+                        and 0 <= (x + δx) < w
+                        and 0 <= (y + δy) < h
+                        and 0 <= (x + δx - δy) < w
+                        and 0 <= (y + δx + δy) < h
+                        and map[h * (y + δy) + (x + δx)] == "#"
+                        and map[h * (y + δx) + (x - δy)] == "#"
+                        and map[h * (y + δx + δy) + (x + δx - δy)] == "#"
                     ):
-                        # print(x, y, δ)
+                        # print(x, y, δx, δy)
                         n += 1
     return n
 
 
-tests = [
-    (
-        1,
-        """#...#
+print(rsqs(*parse(open("input.txt").read())))
+
+# fmt: off
+tests = [(1, """#...#
 .....
 .....
 .....
-#...#""",
-    ),
-    (
-        1,
-        """#.###
+#...#""",),
+    (1, """#.###
 .##.#
 ##.##
 .#.#.
-.##.#""",
-    ),
-    (
-        2,
-        """.##..
+.##.#""",),
+    (2, """.##..
 .##.#
 .....
 #.##.
-..##.""",
-    ),
-    (
-        5,
-        """#.#.#
+..##.""",),
+    (5, """#.#.#
 .....
 #.#.#
 .....
-#.#.#""",
-    ),
-    (
-        30,
-        """#####
+#.#.#""",),
+    ( 30, """#####
 #####
 #####
 #####
-#####""",
-    ),
+#####""",),
 ]
+# fmt: on
 
 for exp, m in tests:
-    assert exp == sqs(*parse(m))
+    assert exp == sqs(*parse(m)), f"expected {exp} got {sqs(*parse(m))}\n{m}"
 
-tests = [
-    (
-        1,
-        """#...#
+# fmt: off
+tests = [(1, """#...#
 .....
 .....
 .....
-#...#""",
-    ),
-    (
-        1,
-        """.#...
+#...#""",),
+    (1, """.#...
 ....#
 .....
 #....
-...#.""",
-    ),
-    (
-        1,
-        """..#..
+...#.""",),
+    (1, """..#..
 .....
 #...#
 .....
-..#..""",
-    ),
-    (
-        1,
-        """....#..
+..#..""",),
+    (1, """....#..
 .......
 #......
 .......
 ......#
 .......
-..#....""",
-    ),
-    (
-        6,
-        """#..#..#
+..#....""",),
+    (6, """#..#..#
 .......
 .......
 #..#..#
 .......
 .......
-#..#..#""",
-    ),
-    (
-        6,
-        """..#....
+#..#..#""",),
+    (6, """..#....
 ....#..
 .#....#
 ...#...
 #....#.
 ..#....
-....#..""",
-    ),
-    (
-        5,
-        """#.###
+....#..""",),
+    (5, """#.###
 .##.#
 ##.##
 .#.#.
-.##.#""",
-    ),
-    (
-        196,
-        """#######
+.##.#""",),
+    (196, """#######
 #######
 #######
 #######
 #######
 #######
-#######""",
-    ),
+#######""",),
 ]
+# fmt: on
 
 for exp, m in tests:
-    print(exp, m, rsqs(*parse(m)))
-    assert exp == rsqs(*parse(m))
+    assert exp == rsqs(*parse(m)), f"expected {exp} got {rsqs(*parse(m))}\n{m}"
