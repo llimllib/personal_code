@@ -1,6 +1,3 @@
-import itertools as it
-
-
 def parse(op: str):
     if op.isnumeric():
         return lambda n: n if len(str(n)) == 4 else int(str(n) + op)
