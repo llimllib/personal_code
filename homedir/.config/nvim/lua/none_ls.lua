@@ -17,47 +17,21 @@ local is_in_node_bin = function(fname, program)
 	return vim.fn.executable(binpath) == 1
 end
 
--- Format python on save. Prefer ruff, fall back to black. A project can
--- override the choice with NVIM_PYTHON_FORMATTER
---
--- This is outside the null_ls setup because null_ls requires a version of
--- black that supports --stdin-filename, but my company uses an older version.
--- https://github.com/nvimtools/none-ls.nvim/blob/68ed8b9b/lua/null-ls/builtins/formatting/black.lua#L21
+-- Format python on save with ruff. Prefer the ruff in the nearest .venv above
+-- the file, falling back to the one on PATH
 local py_format = vim.api.nvim_create_augroup("py_format", { clear = true })
-
-local py_formatter_priority = { "ruff", "black" }
-
--- Subcommand needed to make a formatter format; bare name is assumed
--- otherwise.
-local py_formatter_args = { ruff = "format" }
-
-local function py_format_cmd()
-	local prog = vim.env.NVIM_PYTHON_FORMATTER
-	if not prog or prog == "" then
-		for _, candidate in ipairs(py_formatter_priority) do
-			if vim.fn.executable(candidate) == 1 then
-				prog = candidate
-				break
-			end
-		end
-	end
-	if not prog then
-		return nil
-	end
-
-	local args = py_formatter_args[vim.fs.basename(prog)]
-	return args and (prog .. " " .. args) or prog
-end
 
 vim.api.nvim_create_autocmd("BufWritePost", {
 	group = py_format,
 	pattern = "*.py",
 	callback = function()
-		local cmd = py_format_cmd()
-		if not cmd then
+		local file = vim.fn.expand("%:p")
+		local venv = vim.fs.find(".venv", { path = vim.fs.dirname(file), upward = true, type = "directory" })[1]
+		local ruff = venv and vim.fn.executable(venv .. "/bin/ruff") == 1 and (venv .. "/bin/ruff") or "ruff"
+		if vim.fn.executable(ruff) ~= 1 then
 			return
 		end
-		vim.fn.system(cmd .. " " .. vim.fn.shellescape(vim.fn.expand("%")))
+		vim.fn.system({ ruff, "format", file })
 		vim.cmd("edit")
 	end,
 })
@@ -103,8 +77,6 @@ null_ls.setup({
 				end
 			end,
 		}),
-		-- black 19.10b0 doesn't support --stdin-filename, which none-ls requires
-		-- null_ls.builtins.formatting.black,
 		null_ls.builtins.formatting.clang_format,
 		null_ls.builtins.formatting.gleam_format,
 		null_ls.builtins.formatting.goimports,

@@ -7,7 +7,7 @@
 -- go install golang.org/x/tools/gopls@latest
 -- go install mvdan.cc/gofumpt@latest
 -- npm install -g typescript typescript-language-server prettier bash-language-server vscode-langservers-extracted
--- pip install pyright black
+-- pip install pyright ruff
 -- rustup component add rust-analyzer
 -- build zls manually: https://github.com/zigtools/zls/wiki/Downloading-and-Building-ZLS#cloning-with-git
 --
@@ -316,7 +316,7 @@ end
 -- vim.lsp.enable("pyright")
 
 -- ruff: linting only (no formatting, no hover, no import sorting)
--- formatting is handled by black, hover by pyright
+-- formatting is handled by `ruff format` on save in none_ls.lua
 vim.lsp.config("ruff", {
 	on_attach = function(client, bufnr)
 		client.server_capabilities.hoverProvider = false
@@ -335,9 +335,6 @@ vim.lsp.enable("ruff")
 
 -- https://docs.astral.sh/ty/editors/
 -- uv tool install ty@latest
---
--- I tried this out, but it failed to give me typings on the pandas file
--- I tried it on - everything was just "unknown". Try again later maybe
 vim.lsp.config("ty", {
 	on_attach = on_attach,
 	settings = {
@@ -346,8 +343,6 @@ vim.lsp.config("ty", {
 		},
 	},
 })
-
--- Required: Enable the language server
 vim.lsp.enable("ty")
 
 vim.lsp.config("elixirls", {

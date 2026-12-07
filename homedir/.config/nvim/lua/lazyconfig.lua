@@ -59,6 +59,10 @@ require("lazy").setup({
 							gitsigns.nav_hunk("prev", { target = "all" })
 						end
 					end)
+
+					map("n", "<leader>v", function()
+						gitsigns.nav_hunk("next", { target = "all" })
+					end, { desc = "Next hunk" })
 				end,
 			},
 		},
@@ -81,38 +85,6 @@ require("lazy").setup({
 				{ "nvim-telescope/telescope-fzf-native.nvim", build = "make" },
 			},
 		},
-		{
-			"lewis6991/gitsigns.nvim", -- git gutter signs
-			config = function()
-				require("gitsigns").setup({
-					on_attach = function(bufnr)
-						local gs = package.loaded.gitsigns
-						local function map(mode, l, r, opts)
-							opts = opts or {}
-							opts.buffer = bufnr
-							vim.keymap.set(mode, l, r, opts)
-						end
-
-						map("n", "<leader>v", gs.next_hunk, { desc = "Next hunk" })
-						map("n", "]c", function()
-							if vim.wo.diff then
-								return "]c"
-							end
-							vim.schedule(gs.next_hunk)
-							return "<Ignore>"
-						end, { expr = true, desc = "Next hunk" })
-						map("n", "[c", function()
-							if vim.wo.diff then
-								return "[c"
-							end
-							vim.schedule(gs.prev_hunk)
-							return "<Ignore>"
-						end, { expr = true, desc = "Prev hunk" })
-					end,
-				})
-			end,
-		},
-
 		-- install nvim-cmp, for code completion
 		{
 			"hrsh7th/nvim-cmp",
