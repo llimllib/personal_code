@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice</title>
+<style>
+  :root { --bg: #fdf6e3; --card: #fff; --ink: #2d3142; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 24px 16px;
+  }
+  h1 { font-size: 2rem; margin: 12px 0 24px; }
+  main { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 16px; }
+  a {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 22px 24px;
+    background: var(--card);
+    border-radius: 24px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.08);
+    text-decoration: none;
+    color: var(--ink);
+    font-size: 1.6rem;
+    font-weight: 800;
+  }
+  a:active { transform: translateY(2px); }
+  a span { font-size: 2.4rem; width: 1.3em; text-align: center; }
+</style>
+</head>
+<body>
+<h1>What should we practice?</h1>
+<main>
+  <a href="times-tables.html"><span>✖️</span>Times Tables</a>
+  <a href="division.html"><span>➗</span>Division</a>
+  <a href="countries.html"><span>🌍</span>Countries</a>
+</main>
+</body>
+</html>
