@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Times Tables Practice</title>
+<style>
+  :root {
+    --bg: #fdf6e3;
+    --card: #fff;
+    --ink: #2d3142;
+    --accent: #4f6dff;
+    --good: #2bb673;
+    --bad: #ef476f;
+    --muted: #9aa0ad;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  nav {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+    background: #eceef4;
+    padding: 4px;
+    border-radius: 14px;
+  }
+  nav a {
+    padding: 8px 18px;
+    border-radius: 10px;
+    text-decoration: none;
+    color: var(--ink);
+    font-weight: 700;
+    font-size: 1.1rem;
+  }
+  nav a.on { background: var(--card); box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+  header {
+    width: 100%;
+    max-width: 520px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    font-size: 1.1rem;
+  }
+  header .stat { font-weight: 700; }
+  header button {
+    background: none; border: 2px solid var(--muted); color: var(--ink);
+    border-radius: 10px; padding: 6px 12px; font: inherit; cursor: pointer;
+  }
+  main {
+    width: 100%;
+    max-width: 520px;
+    padding: 0 16px 24px;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 24px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.08);
+    padding: 24px 16px;
+    text-align: center;
+    transition: background .15s;
+  }
+  .card.correct { background: #d8f5e6; }
+  .card.wrong { background: #ffe0e7; }
+  .question {
+    font-size: clamp(3rem, 14vw, 5rem);
+    font-weight: 800;
+    letter-spacing: .02em;
+  }
+  .answer {
+    font-size: clamp(2.5rem, 12vw, 4rem);
+    font-weight: 800;
+    min-height: 1.3em;
+    color: var(--accent);
+    border-bottom: 4px solid #e3e6ee;
+    width: 3.5em;
+    margin: 4px auto 0;
+  }
+  .feedback {
+    min-height: 2em;
+    font-size: 1.4rem;
+    font-weight: 700;
+    margin-top: 10px;
+  }
+  .feedback.good { color: var(--good); }
+  .feedback.bad { color: var(--bad); }
+  .new-badge {
+    display: inline-block;
+    font-size: .9rem;
+    background: #ffd166;
+    border-radius: 999px;
+    padding: 2px 10px;
+    font-weight: 700;
+    visibility: hidden;
+  }
+  .new-badge.show { visibility: visible; }
+  .keypad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .keypad button {
+    font: inherit;
+    font-size: 2rem;
+    font-weight: 700;
+    padding: 14px 0;
+    border: none;
+    border-radius: 16px;
+    background: var(--card);
+    color: var(--ink);
+    box-shadow: 0 3px 0 #d9dce5;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .keypad button:active { transform: translateY(2px); box-shadow: 0 1px 0 #d9dce5; }
+  .keypad .go { background: var(--accent); color: #fff; box-shadow: 0 3px 0 #2f47c4; }
+  .keypad .del { background: #eceef4; }
+  h2 { font-size: 1.1rem; margin: 24px 0 8px; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 3px;
+    font-size: .85rem;
+  }
+  .grid div {
+    aspect-ratio: 1;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 6px;
+    font-weight: 700;
+  }
+  .grid .hdr { color: var(--muted); }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: .85rem; margin-top: 8px; color: #555; }
+  .legend span::before {
+    content: ""; display: inline-block; width: 12px; height: 12px;
+    border-radius: 3px; margin-right: 4px; vertical-align: -1px;
+    background: var(--c);
+  }
+  .streak-pop { animation: pop .35s ease; }
+  @keyframes pop { 50% { transform: scale(1.3); } }
+</style>
+</head>
+<body>
+<nav>
+  <a href="times-tables.html" class="on">× Times</a>
+  <a href="division.html">÷ Divide</a>
+  <a href="countries.html">🌍 Countries</a>
+</nav>
+<header>
+  <div>Today: <span class="stat" id="today">0</span> ✔</div>
+  <div>Streak: <span class="stat" id="streak">0</span> 🔥</div>
+  <button id="reset" title="Erase all progress">Reset</button>
+</header>
+
+<main>
+  <div class="card" id="card">
+    <div class="new-badge" id="newBadge">✨ New one!</div>
+    <div class="question" id="question"></div>
+    <div class="answer" id="answer"></div>
+    <div class="feedback" id="feedback"></div>
+  </div>
+
+  <div class="keypad" id="keypad">
+    <button>7</button><button>8</button><button>9</button>
+    <button>4</button><button>5</button><button>6</button>
+    <button>1</button><button>2</button><button>3</button>
+    <button class="del" data-k="del">⌫</button><button>0</button><button class="go" data-k="go">✓</button>
+  </div>
+
+  <h2>Progress</h2>
+  <div class="grid" id="grid"></div>
+  <div class="legend">
+    <span style="--c:#eceef4">Not seen</span>
+    <span style="--c:#ffb4a2">Learning</span>
+    <span style="--c:#ffe08a">Getting it</span>
+    <span style="--c:#b7e4c7">Good</span>
+    <span style="--c:#40c47f">Mastered</span>
+  </div>
+</main>
+
+<script>
+/*
+ * Spaced repetition (Leitner-style).
+ *
+ * Each fact (a × b, stored as the pair with a <= b, so 3×7 and 7×3 share
+ * progress) lives in a box 0..6. Each box has a review interval. Answering
+ * correctly *and quickly* moves it up a box; correct but slow keeps it in
+ * place; wrong drops it back to box 0 so it comes back soon.
+ *
+ * New facts are introduced one at a time, easiest first, only when there
+ * aren't too many facts still in the "learning" boxes.
+ */
+const STORAGE_KEY = "timesTables.v1";
+const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
+const INTERVALS = [20 * 1000, 2 * MIN, 10 * MIN, 1 * DAY, 3 * DAY, 7 * DAY, 21 * DAY];
+const MAX_BOX = INTERVALS.length - 1;
+const FAST_MS = 5000;       // answered within this = "fluent"
+const MAX_LEARNING = 4;     // don't add new facts while this many are in boxes 0-1
+const RECENT_BLOCK = 2;     // don't repeat any of the last N facts
+
+// Order to introduce facts: easiest tables first.
+const TABLE_ORDER = [1, 2, 5, 3, 4, 9, 6, 7, 8];
+function introOrder() {
+  const seen = new Set(), order = [];
+  for (const t of TABLE_ORDER) {
+    for (let n = 1; n <= 9; n++) {
+      const k = key(t, n);
+      if (!seen.has(k)) { seen.add(k); order.push(k); }
+    }
+  }
+  return order;
+}
+function key(a, b) { return a <= b ? `${a}x${b}` : `${b}x${a}`; }
+function parse(k) { return k.split("x").map(Number); }
+
+// ---------- persistence ----------
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (s && s.facts) return s;
+  } catch (e) {}
+  return { facts: {}, recent: [], streak: 0, daily: {} };
+}
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+let state = load();
+
+function todayKey() { return new Date().toISOString().slice(0, 10); }
+
+// ---------- scheduling ----------
+function pickNext() {
+  const now = Date.now();
+  const facts = state.facts;
+  const recent = new Set(state.recent);
+  const seenKeys = Object.keys(facts);
+
+  // 1. Most overdue fact that's due now.
+  const due = seenKeys
+    .filter(k => facts[k].due <= now && !recent.has(k))
+    .sort((a, b) => facts[a].due - facts[b].due);
+  if (due.length) return { k: due[0], isNew: false };
+
+  // 2. Introduce a new fact if not too many are still being learned.
+  const learning = seenKeys.filter(k => facts[k].box <= 1).length;
+  if (learning < MAX_LEARNING) {
+    const next = introOrder().find(k => !facts[k]);
+    if (next) return { k: next, isNew: true };
+  }
+
+  // 3. Nothing due: practise ahead, weakest / soonest-due first.
+  const ahead = seenKeys
+    .filter(k => !recent.has(k))
+    .sort((a, b) => facts[a].box - facts[b].box || facts[a].due - facts[b].due);
+  if (ahead.length) return { k: ahead[0], isNew: false };
+
+  // Fallback (effectively unreachable): least-recently-shown fact.
+  return { k: state.recent[0], isNew: false };
+}
+
+function record(k, correct, ms) {
+  const now = Date.now();
+  const f = state.facts[k] || { box: 0, due: now, right: 0, wrong: 0 };
+  if (!correct) {
+    f.box = 0;
+    f.wrong++;
+  } else {
+    f.right++;
+    if (ms <= FAST_MS) f.box = Math.min(MAX_BOX, f.box + 1);
+    // slow but correct: stay in the same box
+  }
+  f.due = now + INTERVALS[f.box];
+  state.facts[k] = f;
+
+  state.recent.push(k);
+  if (state.recent.length > RECENT_BLOCK) state.recent.shift();
+
+  state.streak = correct ? state.streak + 1 : 0;
+  const d = todayKey();
+  state.daily[d] = state.daily[d] || { right: 0, wrong: 0 };
+  state.daily[d][correct ? "right" : "wrong"]++;
+  save();
+}
+
+// ---------- UI ----------
+const $ = id => document.getElementById(id);
+let current = null;   // { k, a, b, start }
+let typed = "";
+let locked = false;
+
+function nextQuestion() {
+  const { k, isNew } = pickNext();
+  let [a, b] = parse(k);
+  if (Math.random() < 0.5) [a, b] = [b, a];   // show both orders
+  current = { k, a, b, start: Date.now() };
+  typed = "";
+  locked = false;
+  $("question").textContent = `${a} × ${b}`;
+  $("newBadge").classList.toggle("show", isNew);
+  $("feedback").textContent = "";
+  $("feedback").className = "feedback";
+  $("card").className = "card";
+  renderAnswer();
+}
+
+function renderAnswer() { $("answer").textContent = typed; }
+
+function submit() {
+  if (locked || typed === "") return;
+  locked = true;
+  const ms = Date.now() - current.start;
+  const right = current.a * current.b;
+  const correct = Number(typed) === right;
+  record(current.k, correct, ms);
+
+  const fb = $("feedback");
+  if (correct) {
+    $("card").classList.add("correct");
+    fb.className = "feedback good";
+    fb.textContent = ms <= FAST_MS ? pick(["Great!", "Nice!", "Super fast!", "Yes!", "Awesome!"]) : "Correct!";
+    setTimeout(nextQuestion, 700);
+  } else {
+    $("card").classList.add("wrong");
+    fb.className = "feedback bad";
+    fb.textContent = `${current.a} × ${current.b} = ${right}`;
+    setTimeout(nextQuestion, 2500);
+  }
+  renderStats(correct);
+  renderGrid();
+}
+
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function press(k) {
+  if (locked) return;
+  if (k === "go") return submit();
+  if (k === "del") typed = typed.slice(0, -1);
+  else if (typed.length < 2) typed += k;
+  renderAnswer();
+}
+
+function renderStats(bump) {
+  const d = state.daily[todayKey()];
+  $("today").textContent = d ? d.right : 0;
+  const s = $("streak");
+  s.textContent = state.streak;
+  if (bump) { s.classList.remove("streak-pop"); void s.offsetWidth; s.classList.add("streak-pop"); }
+}
+
+function colorFor(f) {
+  if (!f) return "#eceef4";
+  if (f.box <= 1) return "#ffb4a2";
+  if (f.box === 2) return "#ffe08a";
+  if (f.box <= 4) return "#b7e4c7";
+  return "#40c47f";
+}
+
+function renderGrid() {
+  const g = $("grid");
+  g.innerHTML = "";
+  const cell = (txt, cls, bg) => {
+    const d = document.createElement("div");
+    d.textContent = txt;
+    if (cls) d.className = cls;
+    if (bg) d.style.background = bg;
+    g.appendChild(d);
+  };
+  cell("×", "hdr");
+  for (let c = 1; c <= 9; c++) cell(c, "hdr");
+  for (let r = 1; r <= 9; r++) {
+    cell(r, "hdr");
+    for (let c = 1; c <= 9; c++) cell(r * c, "", colorFor(state.facts[key(r, c)]));
+  }
+}
+
+// ---------- input ----------
+$("keypad").addEventListener("click", e => {
+  const btn = e.target.closest("button");
+  if (btn) press(btn.dataset.k || btn.textContent);
+});
+document.addEventListener("keydown", e => {
+  if (/^[0-9]$/.test(e.key)) press(e.key);
+  else if (e.key === "Backspace") { e.preventDefault(); press("del"); }
+  else if (e.key === "Enter") press("go");
+});
+$("reset").addEventListener("click", () => {
+  if (confirm("Erase all progress and start over?")) {
+    localStorage.removeItem(STORAGE_KEY);
+    state = load();
+    renderStats(false);
+    renderGrid();
+    nextQuestion();
+  }
+});
+
+renderStats(false);
+renderGrid();
+nextQuestion();
+</script>
+</body>
+</html>

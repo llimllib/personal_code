@@ -1,0 +1,34 @@
+{
+  "network": {
+    "allowedDomains": [
+      "*.s3.amazonaws.com",
+      "*.barttorvik.com",
+      "barttorvik.com",
+      "*.basketball-reference.com",
+      "basketball-reference.com",
+      "*.billmill.org",
+      "billmill.org",
+      "*.cleaningtheglass.com",
+      "cleaningtheglass.com",
+      "*.digitaloceanspaces.com",
+      "duckdb.org",
+      "dunksandthrees.com",
+      "*.sfo3.digitaloceanspaces.com",
+      "*.sfo3.cdn.digitaloceanspaces.com",
+      "sfo3.digitaloceanspaces.com",
+      "*.duckdb.org",
+      "duckdb.org",
+      "*.api.espn.com",
+      "api.espn.com",
+      "*.espn.com",
+      "espn.com",
+      "*.gstatic.com",
+      "*.googleapis.com",
+      "*.ncaa.com",
+      "ncaa.com",
+      "kenpom.com",
+      "*.nba.com",
+      "pypi.org"
+    ]
+  }
+}
