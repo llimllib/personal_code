@@ -59,3 +59,24 @@ USA / Canada / Mexico / Brazil).
 A world map colored by mastery (same five colors as the times-table grid) plus
 "Tier N of 6 · X / 100 learned" (learned = box ≥ 3). Stored in localStorage
 under `countries.v1`. Today / streak / reset header identical to the others.
+
+## Advanced mode
+
+`countries.html#advanced`, linked from a small "secret advanced mode (shhh…)"
+at the bottom of the page; not on the index. Progress is stored separately
+under `countries-advanced.v1`.
+
+- **All 197 countries**: UN members plus Vatican City, Palestine, Taiwan and
+  Kosovo, in 12 tiers (the kid tiers, then 6 more ending with microstates).
+  Tuvalu isn't in the 50m atlas, so it's drawn as a dot. Samoa, Tonga and
+  Kiribati are shifted east of 180° so they sit next to Fiji.
+- **Nearest-neighbour distractors**: 3 picked at random from the 6 countries
+  whose bounding boxes are closest (Burundi → Rwanda / DR Congo / Tanzania).
+- **Test first**: a new country is asked, not taught. Quick and right puts it
+  in box 3 (review in a day); slow, box 2; wrong, box 0 and the feedback
+  teaches it.
+- **Tier skipping**: 5 known-in-a-row in a tier marks the rest of the tier
+  known, with reviews spread over the next 1–4 days to catch mistakes.
+
+Small countries that become visible one zoom step in (Luxembourg, Bahrain)
+start zoomed in; smaller ones start at the region view with a ring.

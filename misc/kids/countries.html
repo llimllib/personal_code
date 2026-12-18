@@ -178,6 +178,8 @@
     border-radius: 3px; margin-right: 4px; vertical-align: -1px;
     background: var(--c);
   }
+  .mode { text-align: center; margin-top: 32px; font-size: .85rem; }
+  .mode a { color: var(--muted); }
   .streak-pop { animation: pop .35s ease; }
   @keyframes pop { 50% { transform: scale(1.3); } }
 </style>
@@ -209,7 +211,7 @@
 
   <div class="choices" id="choices"></div>
 
-  <h2>Progress</h2>
+  <h2 id="progressTitle">Progress</h2>
   <div class="summary" id="summary"></div>
   <svg id="progress" preserveAspectRatio="xMidYMid meet"></svg>
   <div class="legend">
@@ -219,6 +221,7 @@
     <span style="--c:#b7e4c7">Good</span>
     <span style="--c:#40c47f">Mastered</span>
   </div>
+  <p class="mode"><a id="modeLink" href="#advanced">secret advanced mode (shhh…)</a></p>
 </main>
 
 <script>
@@ -233,10 +236,18 @@
  * drawn from countries already introduced, so the choices get harder as the
  * set of known countries grows.
  *
+ * Advanced mode (countries.html#advanced, separate progress) adds every
+ * country, tests new countries before teaching them (a quick right answer
+ * means "already known"), skips the rest of a tier after a run of known
+ * countries, and draws wrong answers from the nearest neighbours.
+ *
  * Map shapes: world-atlas countries-50m.json (Natural Earth via Mike
  * Bostock), embedded at the bottom of this file.
  */
-const STORAGE_KEY = "countries.v1";
+const ADV = location.hash === "#advanced";
+const STORAGE_KEY = ADV ? "countries-advanced.v1" : "countries.v1";
+const SKIP_AFTER = 5;       // advanced: known-in-a-row before skipping the rest of a tier
+const NEAREST = 6;          // advanced: pick wrong answers from this many nearest countries
 const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const INTERVALS = [20 * 1000, 2 * MIN, 10 * MIN, 1 * DAY, 3 * DAY, 7 * DAY, 21 * DAY];
 const MAX_BOX = INTERVALS.length - 1;
@@ -259,6 +270,8 @@ const REGIONS = {
   eas: [73, 146, 18, 54],     // East Asia
   sea: [92, 142, -11, 28],    // Southeast Asia
   oc:  [110, 180, -48, 0],    // Oceania
+  ca:  [45, 90, 30, 56],      // Central Asia
+  pac: [130, 205, -25, 15],   // Pacific islands (east of 180 continues past it)
 };
 
 // [ISO numeric id, name, region]. Grouped by tier; order within a tier is the
@@ -314,9 +327,63 @@ const TIERS = [
   ],
 ];
 
+// Advanced mode: everything else (UN members + Vatican, Palestine, Taiwan,
+// Kosovo), after the kid tiers.
+const ADVANCED_TIERS = [
+  [ // 7
+    ["196", "Cyprus", "me"], ["703", "Slovakia", "eu"], ["112", "Belarus", "eu"],
+    ["233", "Estonia", "eu"], ["440", "Lithuania", "eu"], ["428", "Latvia", "eu"],
+    ["414", "Kuwait", "me"], ["634", "Qatar", "me"], ["512", "Oman", "me"],
+    ["702", "Singapore", "sea"], ["158", "Taiwan", "eas"], ["598", "Papua New Guinea", "oc"],
+    ["860", "Uzbekistan", "ca"], ["268", "Georgia", "me"], ["516", "Namibia", "af"],
+    ["072", "Botswana", "af"], ["120", "Cameroon", "af"],
+  ],
+  [ // 8
+    ["705", "Slovenia", "eu"], ["008", "Albania", "eu"], ["070", "Bosnia and Herzegovina", "eu"],
+    ["807", "North Macedonia", "eu"], ["499", "Montenegro", "eu"], ["498", "Moldova", "eu"],
+    ["442", "Luxembourg", "eu"], ["051", "Armenia", "me"], ["031", "Azerbaijan", "me"],
+    ["795", "Turkmenistan", "ca"], ["048", "Bahrain", "me"], ["275", "Palestine", "me"],
+    ["686", "Senegal", "af"], ["562", "Niger", "af"], ["148", "Chad", "af"],
+    ["478", "Mauritania", "af"],
+  ],
+  [ // 9
+    ["384", "Ivory Coast", "af"], ["646", "Rwanda", "af"], ["728", "South Sudan", "af"],
+    ["232", "Eritrea", "af"], ["454", "Malawi", "af"], ["854", "Burkina Faso", "af"],
+    ["140", "Central African Republic", "af"], ["178", "Republic of the Congo", "af"],
+    ["266", "Gabon", "af"], ["324", "Guinea", "af"], ["417", "Kyrgyzstan", "ca"],
+    ["762", "Tajikistan", "ca"], ["064", "Bhutan", "sas"], ["558", "Nicaragua", "cam"],
+    ["222", "El Salvador", "cam"], ["084", "Belize", "cam"],
+  ],
+  [ // 10
+    ["XK", "Kosovo", "eu"], ["470", "Malta", "eu"], ["044", "Bahamas", "cam"],
+    ["780", "Trinidad and Tobago", "cam"], ["328", "Guyana", "sa"], ["740", "Suriname", "sa"],
+    ["242", "Fiji", "pac"], ["096", "Brunei", "sea"], ["626", "East Timor", "sea"],
+    ["462", "Maldives", "sas"], ["262", "Djibouti", "af"], ["204", "Benin", "af"],
+    ["768", "Togo", "af"], ["430", "Liberia", "af"], ["694", "Sierra Leone", "af"],
+    ["108", "Burundi", "af"],
+  ],
+  [ // 11
+    ["426", "Lesotho", "af"], ["748", "Eswatini", "af"], ["270", "Gambia", "af"],
+    ["624", "Guinea-Bissau", "af"], ["226", "Equatorial Guinea", "af"], ["480", "Mauritius", "af"],
+    ["132", "Cape Verde", "af"], ["174", "Comoros", "af"], ["690", "Seychelles", "af"],
+    ["678", "São Tomé and Príncipe", "af"], ["090", "Solomon Islands", "pac"],
+    ["548", "Vanuatu", "pac"], ["882", "Samoa", "pac"], ["776", "Tonga", "pac"],
+    ["052", "Barbados", "cam"],
+  ],
+  [ // 12: microstates
+    ["020", "Andorra", "eu"], ["492", "Monaco", "eu"], ["438", "Liechtenstein", "eu"],
+    ["674", "San Marino", "eu"], ["336", "Vatican City", "eu"], ["028", "Antigua and Barbuda", "cam"],
+    ["212", "Dominica", "cam"], ["308", "Grenada", "cam"], ["659", "Saint Kitts and Nevis", "cam"],
+    ["662", "Saint Lucia", "cam"], ["670", "Saint Vincent and the Grenadines", "cam"],
+    ["296", "Kiribati", "pac"], ["584", "Marshall Islands", "pac"], ["583", "Micronesia", "pac"],
+    ["520", "Nauru", "pac"], ["585", "Palau", "pac"], ["798", "Tuvalu", "pac"],
+  ],
+];
+const ACTIVE_TIERS = ADV ? TIERS.concat(ADVANCED_TIERS) : TIERS;
+
 const COUNTRIES = {};       // id -> { id, name, region, tier }
 const INTRO_ORDER = [];
-TIERS.forEach((list, i) => list.forEach(([id, name, region]) => {
+ACTIVE_TIERS.forEach((list, i) => list.forEach(([id, name, region]) => {
   COUNTRIES[id] = { id, name, region, tier: i + 1 };
   INTRO_ORDER.push(id);
 }));
@@ -336,6 +403,20 @@ const ISO2 = {
   "600":"PY","320":"GT","388":"JM","144":"LK","591":"PA","340":"HN","188":"CR","332":"HT",
   "214":"DO","191":"HR","688":"RS","100":"BG","422":"LB","887":"YE","116":"KH","418":"LA",
   "508":"MZ","894":"ZM","788":"TN","800":"UG",
+  // advanced
+  "196":"CY","703":"SK","112":"BY","233":"EE","440":"LT","428":"LV","414":"KW","634":"QA",
+  "512":"OM","702":"SG","158":"TW","598":"PG","860":"UZ","268":"GE","516":"NA","072":"BW",
+  "120":"CM","705":"SI","008":"AL","070":"BA","807":"MK","499":"ME","498":"MD","442":"LU",
+  "051":"AM","031":"AZ","795":"TM","048":"BH","275":"PS","686":"SN","562":"NE","148":"TD",
+  "478":"MR","384":"CI","646":"RW","728":"SS","232":"ER","454":"MW","854":"BF","140":"CF",
+  "178":"CG","266":"GA","324":"GN","417":"KG","762":"TJ","064":"BT","558":"NI","222":"SV",
+  "084":"BZ","XK":"XK","470":"MT","044":"BS","780":"TT","328":"GY","740":"SR","242":"FJ",
+  "096":"BN","626":"TL","462":"MV","262":"DJ","204":"BJ","768":"TG","430":"LR","694":"SL",
+  "108":"BI","426":"LS","748":"SZ","270":"GM","624":"GW","226":"GQ","480":"MU","132":"CV",
+  "174":"KM","690":"SC","678":"ST","090":"SB","548":"VU","882":"WS","776":"TO","052":"BB",
+  "020":"AD","492":"MC","438":"LI","674":"SM","336":"VA","028":"AG","212":"DM","308":"GD",
+  "659":"KN","662":"LC","670":"VC","296":"KI","584":"MH","583":"FM","520":"NR","585":"PW",
+  "798":"TV",
 };
 function flag(id) {
   const cc = ISO2[id];
@@ -343,7 +424,8 @@ function flag(id) {
 }
 
 // Names that take "the" mid-sentence: "This is the United States".
-const TAKES_THE = new Set(["840", "826", "528", "608", "784", "180", "214"]);
+const TAKES_THE = new Set(["840", "826", "528", "608", "784", "180", "214",
+  "044", "270", "462", "140", "178", "174", "584", "090", "690"]);
 function inSentence(id) { return (TAKES_THE.has(id) ? "the " : "") + COUNTRIES[id].name; }
 function flagSpan(id) {
   const s = document.createElement("span");
@@ -353,8 +435,14 @@ function flagSpan(id) {
 }
 
 // Shapes in the atlas without an id that should be drawn as part of a country.
-const ALIASES = { "Somaliland": "706" };
+// N. Cyprus is drawn as part of Cyprus, as the UN recognises it.
+const ALIASES = { "Somaliland": "706", "Kosovo": "XK", "N. Cyprus": "196" };
 const SKIP = new Set(["010"]); // Antarctica
+// Pacific islands just west of 180° (Samoa, Tonga, ...) get moved east past
+// 180 so they sit next to Fiji and Tuvalu instead of across the map.
+const EAST_SHIFT = new Set(["882", "776", "296", "016", "570", "184", "876"]);
+// Countries too small for the 50m atlas: [id, lon, lat], drawn as a dot.
+const DOTS = [["798", 179.2, -8.5]];   // Tuvalu
 
 // ---------- persistence ----------
 function load() {
@@ -398,8 +486,46 @@ function pickNext() {
   return { k: state.recent[0], isNew: false };
 }
 
-// Correct answer + 3 distractors from introduced countries, same-region favored.
+// Advanced: after SKIP_AFTER new countries in a row from one tier are known,
+// assume the rest of that tier is too. They're scheduled for review over the
+// next few days, which catches any that weren't. Returns how many were skipped.
+function trackTierRun(k, knew) {
+  const tier = COUNTRIES[k].tier;
+  if (!knew || state.runTier !== tier) { state.run = 0; state.runTier = tier; }
+  let n = 0;
+  if (knew && ++state.run >= SKIP_AFTER) {
+    state.run = 0;
+    const now = Date.now();
+    for (const id of INTRO_ORDER) {
+      if (COUNTRIES[id].tier !== tier || state.facts[id]) continue;
+      state.facts[id] = { box: LEARNED_BOX, due: now + DAY + Math.random() * 3 * DAY, right: 0, wrong: 0 };
+      n++;
+    }
+  }
+  save();
+  return n;
+}
+
+// Distance between two countries' main bounding boxes (0 if they overlap),
+// with center distance as a tie-breaker.
+function gap(a, b) {
+  const A = GEO.shapes[a].main, B = GEO.shapes[b].main;
+  const dx = Math.max(0, Math.max(A.x, B.x) - Math.min(A.x + A.w, B.x + B.w));
+  const dy = Math.max(0, Math.max(A.y, B.y) - Math.min(A.y + A.h, B.y + B.h));
+  const cx = (A.x + A.w / 2) - (B.x + B.w / 2), cy = (A.y + A.h / 2) - (B.y + B.h / 2);
+  return Math.hypot(dx, dy) + 0.1 * Math.hypot(cx, cy);
+}
+
+// Correct answer + 3 distractors. Advanced: 3 of the nearest countries.
+// Kid mode: from introduced countries, same-region favored.
 function choicesFor(k) {
+  if (ADV) {
+    const near = INTRO_ORDER.filter(id => id !== k)
+      .map(id => [id, gap(k, id)])
+      .sort((a, b) => a[1] - b[1])
+      .slice(0, NEAREST).map(x => x[0]);
+    return shuffle([k, ...shuffle(near).slice(0, 3)]);
+  }
   let pool = Object.keys(state.facts).filter(id => id !== k && COUNTRIES[id]);
   if (pool.length < 3) {
     const extra = INTRO_ORDER.filter(id => id !== k && !state.facts[id]);
@@ -427,7 +553,10 @@ function record(k, correct, ms, isNew) {
     f.right++;
     // A brand-new country was shown with its name, so it stays in box 0 and
     // comes back soon for a real test.
-    if (!isNew && ms <= FAST_MS) f.box = Math.min(MAX_BOX, f.box + 1);
+    // In advanced mode new countries are tested first: a quick right answer
+    // means it was already known.
+    if (isNew) { if (ADV) f.box = ms <= FAST_MS ? LEARNED_BOX : 2; }
+    else if (ms <= FAST_MS) f.box = Math.min(MAX_BOX, f.box + 1);
   }
   f.due = now + INTERVALS[f.box];
   state.facts[k] = f;
@@ -453,7 +582,7 @@ function boxFromLonLat([w, e, s, n]) {
   const [x0, y0] = project(w, n), [x1, y1] = project(e, s);
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
-const WORLD_BOX = boxFromLonLat([-180, 180, -58, 84]);
+const WORLD_BOX = boxFromLonLat([-180, 192, -58, 84]);
 
 // Decode TopoJSON into per-country SVG path strings and bounding boxes.
 function buildGeo(topo) {
@@ -512,11 +641,20 @@ function buildGeo(topo) {
     const polys = g.type === "Polygon" ? [g.arcs] : g.type === "MultiPolygon" ? g.arcs : [];
     const s = shapes[id] || (shapes[id] = { d: "", main: null, mainArea: -1 });
     for (const poly of polys) {
-      const rings = poly.map(ringPoints);
+      let rings = poly.map(ringPoints);
+      if (EAST_SHIFT.has(id) && rings[0].every(p => p[0] < -150))
+        rings = rings.map(r => r.map(([x, y]) => [x + 360, y]));
       s.d += rings.map(ringPath).join("");
       const a = area(rings[0]);
       if (a > s.mainArea) { s.mainArea = a; s.main = bbox(rings[0]); }
     }
+  }
+  for (const [id, lon, lat] of DOTS) {
+    const [x, y] = project(lon, lat), r = 0.15;
+    shapes[id] = {
+      d: `M${x - r},${y}L${x},${y - r}L${x + r},${y}L${x},${y + r}Z`,
+      main: { x: x - r, y: y - r, w: 2 * r, h: 2 * r }, mainArea: 0,
+    };
   }
   const land = topo.objects.land.geometries
     .flatMap(g => g.type === "Polygon" ? [g.arcs] : g.arcs)
@@ -653,6 +791,16 @@ function zoom(delta) {
   setView(viewFor(current.k, zoomLevel));
   updateZoomButtons();
 }
+// Start small countries (Luxembourg, Bahrain, ...) zoomed in one step if that
+// makes them visible. Anything smaller starts at the region view, where the
+// ring finds it and there's context around it; zooming further in on a
+// Pacific atoll just shows open ocean.
+function startZoom(k) {
+  const c = GEO.shapes[k].main;
+  const visible = l => Math.max(c.w, c.h) >= viewFor(k, l).w * 0.015;
+  return !visible(0) && visible(1) ? 1 : 0;
+}
+
 function updateZoomButtons() {
   $("zoomIn").disabled = zoomLevel >= ZOOM_MAX;
   $("zoomOut").disabled = zoomLevel <= ZOOM_MIN;
@@ -664,20 +812,22 @@ let locked = false;
 
 function nextQuestion() {
   const { k, isNew } = pickNext();
-  current = { k, isNew, options: choicesFor(k), start: Date.now() };
+  // In kid mode a brand-new country is a lesson; advanced mode tests first.
+  const intro = isNew && !ADV;
+  current = { k, isNew, intro, options: choicesFor(k), start: Date.now() };
   locked = false;
   ringFor = null;
   clearHighlights();
   highlight(k, "target");
-  zoomLevel = 0;
+  zoomLevel = startZoom(k);
   updateZoomButtons();
-  setView(viewFor(k, 0), !view);
+  setView(viewFor(k, zoomLevel), !view);
 
-  // A brand-new country is a lesson, not a question: say so, point at the
-  // right answer, and fade out the others.
+  // A lesson, not a question: say so, point at the right answer, and fade
+  // out the others.
   const fb = $("feedback");
   fb.className = "feedback";
-  if (isNew) {
+  if (intro) {
     const title = document.createElement("span");
     title.className = "intro-title";
     title.textContent = "✨ New country to learn!";
@@ -689,7 +839,7 @@ function nextQuestion() {
     fb.className = "feedback ask";
     fb.textContent = "Which country is this?";
   }
-  $("card").className = isNew ? "card intro" : "card";
+  $("card").className = intro ? "card intro" : "card";
 
   const box = $("choices");
   box.innerHTML = "";
@@ -697,7 +847,7 @@ function nextQuestion() {
     const b = document.createElement("button");
     b.append(flagSpan(id), COUNTRIES[id].name);
     b.dataset.id = id;
-    if (isNew) {
+    if (intro) {
       if (id === k) b.className = "hint";
       else b.disabled = true;
     }
@@ -708,12 +858,13 @@ function nextQuestion() {
 
 function answer(id) {
   if (locked) return;
-  const { k, isNew } = current;
-  if (isNew && id !== k) return;   // only the hinted button counts during an intro
+  const { k, isNew, intro } = current;
+  if (intro && id !== k) return;   // only the hinted button counts during an intro
   locked = true;
   const ms = Date.now() - current.start;
   const correct = id === k;
   record(k, correct, ms, isNew);
+  const skipped = ADV && isNew ? trackTierRun(k, correct && ms <= FAST_MS) : 0;
 
   const btns = [...$("choices").children];
   btns.forEach(b => {
@@ -727,9 +878,10 @@ function answer(id) {
   if (correct) {
     $("card").className = "card correct";
     fb.className = "feedback good";
-    fb.textContent = isNew ? "Got it! You'll see it again soon."
+    fb.textContent = intro ? "Got it! You'll see it again soon."
+      : skipped ? `You know these! Skipping ${skipped} more from tier ${COUNTRIES[k].tier} ⏩`
       : ms <= FAST_MS ? pick(["Great!", "Nice!", "Super fast!", "Yes!", "Awesome!"]) : "Correct!";
-    setTimeout(nextQuestion, isNew ? 1600 : 900);
+    setTimeout(nextQuestion, intro || skipped ? 1800 : 900);
   } else {
     $("card").classList.add("wrong");
     fb.className = "feedback bad";
@@ -778,8 +930,8 @@ function renderProgress() {
   for (const id in progressEls) progressEls[id].style.fill = colorFor(id);
   const learned = INTRO_ORDER.filter(id => state.facts[id] && state.facts[id].box >= LEARNED_BOX).length;
   const next = INTRO_ORDER.find(id => !state.facts[id]);
-  const tier = next ? COUNTRIES[next].tier : TIERS.length;
-  $("summary").textContent = `Tier ${tier} of ${TIERS.length} · ${learned} / ${INTRO_ORDER.length} learned`;
+  const tier = next ? COUNTRIES[next].tier : ACTIVE_TIERS.length;
+  $("summary").textContent = `Tier ${tier} of ${ACTIVE_TIERS.length} · ${learned} / ${INTRO_ORDER.length} learned`;
 }
 
 // ---------- input ----------
@@ -799,6 +951,10 @@ $("reset").addEventListener("click", () => {
     nextQuestion();
   }
 });
+// Switching modes swaps the whole country list and saved progress; simplest
+// to start over from the top.
+window.addEventListener("hashchange", () => { window.scrollTo(0, 0); location.reload(); });
+history.scrollRestoration = "manual";
 window.addEventListener("resize", () => { if (current) setView(viewFor(current.k, zoomLevel), true); });
 
 // Windows has no country-flag emoji (it shows letters like "MX"). If the
@@ -831,6 +987,12 @@ function polyfillFlags() {
 
 document.addEventListener("DOMContentLoaded", () => {
   polyfillFlags();
+  if (ADV) {
+    document.title = "Countries Practice — Advanced";
+    $("progressTitle").textContent = "Progress · advanced mode";
+    $("modeLink").textContent = "← back to kid mode";
+    $("modeLink").href = "#";
+  }
   GEO = buildGeo(JSON.parse($("world").textContent));
   // Sanity check: every quiz country must have a shape.
   for (const id of INTRO_ORDER) if (!GEO.shapes[id]) console.error("no shape for", id, COUNTRIES[id].name);
