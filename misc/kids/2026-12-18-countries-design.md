@@ -35,9 +35,11 @@ Same Leitner scheme as times tables: boxes 0–6, intervals 20s, 2m, 10m, 1d,
 drops to box 0. New countries are introduced in tier order only when fewer than
 4 are in boxes 0–1. Last 2 asked are never repeated immediately.
 
-A brand-new country is shown with its name ("This is Mexico") and the right
-button hinted; tapping it introduces the country at box 0 so it returns in
-20s for a real test.
+A brand-new country is a lesson, not a question: the card turns yellow with
+"✨ New country to learn! This is Mexico 🇲🇽 — tap its name", the right button
+pulses and the others are disabled. Tapping it shows "Got it! You'll see it
+again soon" and puts the country in box 0 so it returns in 20s for a real
+test. Normal questions say "Which country is this?".
 
 ## Answer options
 

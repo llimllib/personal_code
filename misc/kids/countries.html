@@ -120,24 +120,21 @@
   #inset path { fill: #b9bfcc; stroke: none; }
   #inset rect { fill: none; stroke: var(--bad); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 
-  .new-badge {
+  .card.intro { background: #fff3cc; }
+  .feedback .intro-title {
     display: inline-block;
-    font-size: .95rem;
     background: #ffd166;
     border-radius: 999px;
-    padding: 2px 10px;
-    font-weight: 700;
-    position: absolute; left: 8px; top: 8px;
-    box-shadow: 0 1px 4px rgba(0,0,0,.15);
-    visibility: hidden;
+    padding: 2px 14px;
   }
-  .new-badge.show { visibility: visible; }
+  .feedback .intro-sub { display: block; font-size: 1.1rem; font-weight: 600; margin-top: 4px; }
   .feedback {
-    min-height: 1.6em;
+    min-height: 3.2rem;
     font-size: 1.35rem;
     font-weight: 700;
     margin-top: 8px;
   }
+  .feedback.ask { color: var(--muted); }
   .feedback.good { color: var(--good); }
   .feedback.bad { color: var(--bad); }
   .choices {
@@ -163,7 +160,12 @@
   .flag { font-family: "Twemoji Country Flags", "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
   .choices button .flag { display: block; font-size: 1.9rem; line-height: 1.1; }
   .choices button:active { transform: translateY(2px); box-shadow: 0 1px 0 #d9dce5; }
-  .choices button.hint { box-shadow: 0 0 0 3px #ffd166, 0 3px 0 #d9dce5; }
+  .choices button.hint {
+    box-shadow: 0 0 0 4px #ffb703, 0 3px 0 #d9dce5;
+    animation: nudge 1.4s ease-in-out infinite;
+  }
+  @keyframes nudge { 50% { transform: scale(1.05); } }
+  .choices button:disabled { opacity: .35; cursor: default; }
   .choices button.right { background: var(--good); color: #fff; box-shadow: 0 3px 0 #17734a; }
   .choices button.guess { background: var(--bad); color: #fff; box-shadow: 0 3px 0 #9a1f3d; }
   h2 { font-size: 1.1rem; margin: 24px 0 4px; }
@@ -201,7 +203,6 @@
         <button id="zoomIn" title="Zoom in">+</button>
         <button id="zoomOut" title="Zoom out">−</button>
       </div>
-      <div class="new-badge" id="newBadge">✨ New country!</div>
     </div>
     <div class="feedback" id="feedback"></div>
   </div>
@@ -672,12 +673,23 @@ function nextQuestion() {
   updateZoomButtons();
   setView(viewFor(k, 0), !view);
 
-  $("newBadge").classList.toggle("show", isNew);
+  // A brand-new country is a lesson, not a question: say so, point at the
+  // right answer, and fade out the others.
   const fb = $("feedback");
   fb.className = "feedback";
-  if (isNew) fb.replaceChildren(`This is ${inSentence(k)}! `, flagSpan(k));
-  else fb.textContent = "";
-  $("card").className = "card";
+  if (isNew) {
+    const title = document.createElement("span");
+    title.className = "intro-title";
+    title.textContent = "✨ New country to learn!";
+    const sub = document.createElement("span");
+    sub.className = "intro-sub";
+    sub.append(`This is ${inSentence(k)} `, flagSpan(k), " — tap its name");
+    fb.replaceChildren(title, sub);
+  } else {
+    fb.className = "feedback ask";
+    fb.textContent = "Which country is this?";
+  }
+  $("card").className = isNew ? "card intro" : "card";
 
   const box = $("choices");
   box.innerHTML = "";
@@ -685,7 +697,10 @@ function nextQuestion() {
     const b = document.createElement("button");
     b.append(flagSpan(id), COUNTRIES[id].name);
     b.dataset.id = id;
-    if (isNew && id === k) b.className = "hint";
+    if (isNew) {
+      if (id === k) b.className = "hint";
+      else b.disabled = true;
+    }
     b.addEventListener("click", () => answer(id));
     box.appendChild(b);
   });
@@ -693,8 +708,9 @@ function nextQuestion() {
 
 function answer(id) {
   if (locked) return;
-  locked = true;
   const { k, isNew } = current;
+  if (isNew && id !== k) return;   // only the hinted button counts during an intro
+  locked = true;
   const ms = Date.now() - current.start;
   const correct = id === k;
   record(k, correct, ms, isNew);
@@ -709,11 +725,11 @@ function answer(id) {
 
   const fb = $("feedback");
   if (correct) {
-    $("card").classList.add("correct");
+    $("card").className = "card correct";
     fb.className = "feedback good";
-    fb.textContent = isNew ? `${COUNTRIES[k].name}!`
+    fb.textContent = isNew ? "Got it! You'll see it again soon."
       : ms <= FAST_MS ? pick(["Great!", "Nice!", "Super fast!", "Yes!", "Awesome!"]) : "Correct!";
-    setTimeout(nextQuestion, 900);
+    setTimeout(nextQuestion, isNew ? 1600 : 900);
   } else {
     $("card").classList.add("wrong");
     fb.className = "feedback bad";
